@@ -237,3 +237,15 @@ def test_loader_invalidate_forces_rescan(skill_tree: Path) -> None:
     loader.invalidate()
 
     assert {m.name for m in loader.discover()} == {"new-skill", "markdown-guide", "react-best-practices"}
+
+
+@pytest.mark.parametrize("name", ["on", "off", "001"])
+@pytest.mark.parametrize("strict", [True, False])
+def test_loader_preserves_plain_skill_identifiers(tmp_path: Path, name: str, strict: bool) -> None:
+    _write_skill(tmp_path, name, f"---\nname: {name}\ndescription: Toggle a feature\n---\nBody")
+
+    loader = SkillLoader(tmp_path, strict=strict)
+    [skill] = loader.discover()
+
+    assert skill.name == name
+    assert loader.load(name).endswith("Body")

@@ -21,6 +21,17 @@ _UNQUOTED_COLON_RE = re.compile(r"^(\s*[A-Za-z0-9_-]+:\s+)(.*)$")
 _RESOURCE_CAP = 50
 
 
+def _load_frontmatter(block: str) -> object:
+    parsed = yaml.safe_load(block)
+    # YAML 1.1 resolves identifiers such as "on" and "001" to True and 1.
+    # Recover just the name's spelling without changing typed metadata.
+    if isinstance(parsed, dict) and isinstance(parsed.get("name"), int):
+        scalars = yaml.load(block, Loader=yaml.BaseLoader)
+        if isinstance(scalars, dict) and isinstance(scalars.get("name"), str):
+            parsed["name"] = scalars["name"]
+    return parsed
+
+
 def parse_frontmatter(text: str) -> dict[str, object]:
     """Parse YAML frontmatter (``--- ... ---``) from a SKILL.md file.
 
@@ -40,7 +51,7 @@ def parse_frontmatter(text: str) -> dict[str, object]:
         return {}
     block = text[3:end].strip()
     try:
-        parsed = yaml.safe_load(block)
+        parsed = _load_frontmatter(block)
     except yaml.YAMLError:
         parsed = _recover_malformed_yaml(block)
     return {str(k): v for k, v in parsed.items()} if isinstance(parsed, dict) else {}
@@ -61,7 +72,7 @@ def _recover_malformed_yaml(block: str) -> object:
                 line = f'{m.group(1)}"{escaped}"'
         fixed_lines.append(line)
     try:
-        return yaml.safe_load("\n".join(fixed_lines))
+        return _load_frontmatter("\n".join(fixed_lines))
     except yaml.YAMLError:
         return None
 
